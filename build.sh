@@ -6,18 +6,28 @@ has() {
   command -v "$1" &> /dev/null
 }
 
+winget_install() {
+  # Only call "winget install" if the package is not installed yet. Otherwise, "winget install" returns a nonzero value, which prematurely stops this script.
+  winget list --accept-source-agreements --disable-interactivity --id "$1" &> /dev/null ||
+    winget install --silent --accept-source-agreements --accept-package-agreements --disable-interactivity --id "$1"
+}
+
 install_build_deps() {
   echo "Installing build dependencies..."
   [[ "$UID" != 0 ]] && sudo=sudo
 
   if has winget; then
-    common_args="--silent --accept-source-agreements --accept-package-agreements --disable-interactivity"
+    winget_install Kitware.CMake
 
     if [[ -v is_app ]]; then
-      winget install $common_args Kitware.CMake || true
-      winget install $common_args --force Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" || true
+      # Use --force to install the Desktop Development with C++ workload even if Visual Studio Build Tools is already installed.
+      winget install --force --silent --accept-source-agreements --accept-package-agreements --disable-interactivity --id Microsoft.VisualStudio.BuildTools \
+        --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
     else
-      winget install $common_args Kitware.CMake Ninja-build.Ninja Arm.ArmGnuToolchain Python.Python.3.14 MartinStorsjo.LLVM-MinGW.MSVCRT || true
+      winget_install Ninja-build.Ninja
+      winget_install Arm.ArmGnuToolchain
+      winget_install Python.Python.3.14
+      winget_install MartinStorsjo.LLVM-MinGW.MSVCRT
     fi
   elif has apt; then
     $sudo apt-get update
