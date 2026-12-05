@@ -17,10 +17,16 @@ if %ERRORLEVEL% neq 0 (
 for /f "delims=" %%a in ('powershell -NoProfile -Command ^
   "[System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path', 'User')"') ^
 do (
-  set PATH=%%a
+  set "PATH=%%a"
 )
 
-:: Execute build.sh using bash.exe to avoid opening a Git Bash terminal window.
-for /f "delims=" %%a in ('where git') do (
-  "%%~dpa..\bin\bash.exe" "%~dp0build.sh" %*
+setlocal
+set "BASH=C:\Program Files\Git\bin\bash.exe"
+set "SCRIPT=%~dp0build.sh"
+
+:: Try executing build.sh using bash.exe to avoid opening a Git Bash terminal window.
+if exist "%BASH%" (
+  "%BASH%" "%SCRIPT%" %*
+) else (
+  "%SCRIPT%" %*
 )
