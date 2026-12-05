@@ -2,7 +2,7 @@
 where winget > nul 2>&1
 
 if %ERRORLEVEL% neq 0 (
-  echo Failed to find winget.
+  echo %~nx0: Failed to find winget
   exit 1
 )
 
