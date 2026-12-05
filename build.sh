@@ -108,7 +108,10 @@ if ! cmp "$0" "$SCRIPT_SNAPSHOT_FILE" &> /dev/null; then
   cp "$0" "$SCRIPT_SNAPSHOT_FILE"
 
   # Execute build.bat on Windows to manually update the PATH environment variable and avoid starting a new terminal window.
-  has winget && "$SCRIPT_DIRECTORY/build.bat" "$@" && exit
+  if has winget; then
+    "$SCRIPT_DIRECTORY/build.bat" "$@"
+    exit
+  fi
 fi
 
 [[ ! -d "$BUILD_SUBDIRECTORY" ]] && generate_build_system
