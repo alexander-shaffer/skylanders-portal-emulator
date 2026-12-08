@@ -34,9 +34,11 @@ install_build_dependencies() {
     winget_install Kitware.CMake
 
     if [[ -v IS_APP ]]; then
+      systeminfo | grep --silent "ARM64-based PC" && readonly ARM_TOOLS="--add Microsoft.VisualStudio.Component.VC.Tools.ARM64"
+
       # Use --force to install the Desktop Development with C++ workload even if Visual Studio Build Tools is already installed.
       winget install --force --silent --accept-source-agreements --accept-package-agreements --disable-interactivity --id Microsoft.VisualStudio.BuildTools \
-        --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+        --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended $ARM_TOOLS"
     else
       winget_install Ninja-build.Ninja
       winget_install Arm.ArmGnuToolchain
