@@ -124,7 +124,7 @@ if ! cmp "$0" "$SCRIPT_SNAPSHOT_FILE" &> /dev/null; then
   fi
 fi
 
-source "$SCRIPT_DIRECTORY/version.sh"
+source "$SCRIPT_DIRECTORY/config.sh"
 [[ ! -d "$BUILD_SUBDIRECTORY" ]] && generate_build_system
 
 echo "Building..."
