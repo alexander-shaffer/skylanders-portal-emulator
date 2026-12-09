@@ -1,0 +1,87 @@
+run-name: Release
+on:
+  push:
+    branches:
+      - main
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+jobs:
+  create-release:
+    name: Create release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Create release
+        run: |
+          source version.sh
+          gh release create "$VERSION" --notes-file .github/assets/release-notes.md
+  create-assets:
+    needs: create-release
+    strategy:
+      matrix:
+        config:
+          - { os: windows-latest, source-name: app, asset-type: Windows-x64 }
+          - { os: windows-11-arm, source-name: app, asset-type: Windows-ARM64 }
+          - { os: ubuntu-latest, source-name: app, asset-type: Linux-x64 }
+          - { os: ubuntu-26.04-arm, source-name: app, asset-type: Linux-ARM64 }
+          - { os: macos-26-intel, source-name: app, asset-type: macOS-x64 }
+          - { os: macos-26, source-name: app, asset-type: macOS-ARM64 }
+          - { os: ubuntu-latest, source-name: picow, asset-type: Pico W }
+          - { os: ubuntu-latest, source-name: pico2w, asset-type: Pico 2 W }
+    name: Create ${{matrix.config.asset-type}} asset
+    runs-on: ${{matrix.config.os}}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Install winget
+        if: matrix.config.os == 'windows-11-arm'
+        shell: powershell
+        run: Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe
+      - name: Install MacPorts and Bash
+        if: runner.os == 'macOS'
+        run: |
+          wget https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-26-Tahoe.pkg
+          sudo installer -pkg MacPorts-2.12.7-26-Tahoe.pkg -target /
+          echo /opt/local/bin >> "$GITHUB_PATH"
+          sudo /opt/local/bin/port -N install bash
+      - name: Build
+        run: |
+          $([[ "${{runner.os}}" == Windows ]] && echo ./build.bat || echo "bash ./build.sh") "${{matrix.config.source-name}}" Release
+      - name: Upload
+        run: |
+          readonly SOURCE_DIRECTORY="$([[ "${{matrix.config.source-name}}" == app ]] && echo app || echo pico)"
+          
+          if [[ "$SOURCE_DIRECTORY" == pico ]]; then
+            readonly BINARY_EXTENSION=.uf2
+            readonly BINARY_DIRECTORY="pico/build/${{matrix.config.source-name}}-release"
+          elif [[ "${{runner.os}}" == Windows ]]; then
+            readonly BINARY_EXTENSION=.exe
+            readonly BINARY_DIRECTORY=app/build/release/Release
+          else
+            readonly BINARY_EXTENSION="$([[ "${{runner.os}}" == macOS ]] && echo .app)"
+            readonly BINARY_DIRECTORY=app/build/release
+          fi
+          
+          cp ".github/assets/$SOURCE_DIRECTORY/LICENSES.txt" "$BINARY_DIRECTORY/LICENSES.txt"
+          source version.sh
+          cd "$BINARY_DIRECTORY"
+          
+          readonly BINARY_FILE="$BINARY_NAME$BINARY_EXTENSION"
+          asset_suffix="${{matrix.config.asset-type}}"
+          asset_suffix="${asset_suffix// /}"
+          asset_suffix="${asset_suffix,,}"
+          readonly ASSET_FILE="$BINARY_NAME-$asset_suffix.zip"
+          
+          if [[ "${{runner.os}}" == Windows ]]; then
+            powershell "Compress-Archive -Path \"$BINARY_FILE\", LICENSES.txt -Destination \"$ASSET_FILE\""
+          else
+            zip -r "$ASSET_FILE" "$BINARY_FILE" LICENSES.txt
+          fi
+          
+          gh release upload "$VERSION" "$ASSET_FILE"

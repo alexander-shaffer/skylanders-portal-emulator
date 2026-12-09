@@ -86,15 +86,17 @@ generate_build_system() {
 
   if [[ -v IS_APP ]]; then
     if has winget; then
-      cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G "Visual Studio 18 2026"
+      cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G "Visual Studio 18 2026" -DBINARY_NAME="$BINARY_NAME"
     elif has port; then
       cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER=clang-mp-23 -DCMAKE_CXX_COMPILER=clang++-mp-23 \
-        -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/opt/local/bin/clang-scan-deps-mp-23
+        -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/opt/local/bin/clang-scan-deps-mp-23 -DBINARY_NAME="$BINARY_NAME"
     else
-      cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+      cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+        -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DBINARY_NAME="$BINARY_NAME"
     fi
   else
-    cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER_WORKS=1 -DCMAKE_CXX_COMPILER_WORKS=1 -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DPICO_BOARD="$PICO_BOARD"
+    cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER_WORKS=1 -DCMAKE_CXX_COMPILER_WORKS=1 \
+      -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DPICO_BOARD="$PICO_BOARD" -DBINARY_NAME="$BINARY_NAME"
   fi
 }
 
@@ -122,6 +124,7 @@ if ! cmp "$0" "$SCRIPT_SNAPSHOT_FILE" &> /dev/null; then
   fi
 fi
 
+source "$SCRIPT_DIRECTORY/version.sh"
 [[ ! -d "$BUILD_SUBDIRECTORY" ]] && generate_build_system
 
 echo "Building..."
@@ -130,5 +133,5 @@ cmake --build "$BUILD_SUBDIRECTORY" $CONFIG
 
 # Remove Info.plist from macOS builds, as it is unnecessary in this case, and the CMake-generated version prevents the application from starting.
 if [[ -v IS_APP ]] && has port; then
-  rm -f "$BUILD_SUBDIRECTORY/skylanders-portal-emulator.app/Contents/Info.plist"
+  rm -f "$BUILD_SUBDIRECTORY/$BINARY_NAME.app/Contents/Info.plist"
 fi
