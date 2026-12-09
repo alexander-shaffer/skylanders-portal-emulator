@@ -25,6 +25,7 @@ module;
 #include <thread>
 #include <condition_variable>
 #include <span>
+#include <bit>
 module PortalEmulator;
 
 PortalEmulator::PortalEmulator()

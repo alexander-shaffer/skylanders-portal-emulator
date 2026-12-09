@@ -73,6 +73,9 @@ install_build_dependencies() {
     else
       $SUDO pacman -Sy --needed --noconfirm cmake python base-devel arm-none-eabi-gcc arm-none-eabi-newlib git ninja
     fi
+  elif has port; then
+    [[ ! -v IS_APP ]] && error "Installing the Pico build dependencies on macOS is unsupported"
+    $SUDO port -N install cmake-devel ninja git clang-23
   else
     error "Failed to find package manager"
   fi
@@ -84,6 +87,9 @@ generate_build_system() {
   if [[ -v IS_APP ]]; then
     if has winget; then
       cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G "Visual Studio 18 2026"
+    elif has port; then
+      cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER=clang-mp-23 -DCMAKE_CXX_COMPILER=clang++-mp-23 \
+        -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=/opt/local/bin/clang-scan-deps-mp-23
     else
       cmake -S "$SOURCE_DIRECTORY" -B "$BUILD_SUBDIRECTORY" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
     fi
@@ -102,7 +108,7 @@ identify_directories app app "readonly IS_APP=true" || \
   identify_directories pico2w pico "readonly PICO_BOARD=pico2_w" || \
   error "$SOURCE_NAME: Invalid source name"
 
-mkdir --parents "$BUILD_DIRECTORY"
+mkdir -p "$BUILD_DIRECTORY"
 readonly SCRIPT_SNAPSHOT_FILE="$BUILD_DIRECTORY/$SCRIPT_NAME-snapshot"
 
 if ! cmp "$0" "$SCRIPT_SNAPSHOT_FILE" &> /dev/null; then
@@ -119,5 +125,10 @@ fi
 [[ ! -d "$BUILD_SUBDIRECTORY" ]] && generate_build_system
 
 echo "Building..."
-[[ -v IS_APP ]] && has winget && config="--config $BUILD_TYPE"
-cmake --build "$BUILD_SUBDIRECTORY" $config
+[[ -v IS_APP ]] && has winget && readonly CONFIG="--config $BUILD_TYPE"
+cmake --build "$BUILD_SUBDIRECTORY" $CONFIG
+
+# Remove Info.plist from macOS builds, as it is unnecessary in this case, and the CMake-generated version prevents the application from starting.
+if [[ -v IS_APP ]] && has port; then
+  rm -f "$BUILD_SUBDIRECTORY/skylanders-portal-emulator.app/Contents/Info.plist"
+fi

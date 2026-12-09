@@ -67,7 +67,7 @@ target_compile_options(ImGui PUBLIC
 )
 
 target_include_directories(ImGui PUBLIC "${imgui_SOURCE_DIR}" "${sdl_SOURCE_DIR}/include")
-add_executable(skylanders-portal-emulator WIN32)
+add_executable(skylanders-portal-emulator WIN32 MACOSX_BUNDLE)
 
 target_sources(skylanders-portal-emulator
     PRIVATE
@@ -94,6 +94,11 @@ target_sources(skylanders-portal-emulator
 target_link_libraries(skylanders-portal-emulator PRIVATE ImGui SDL3::SDL3 simpleble::simpleble)
 target_include_directories(skylanders-portal-emulator PRIVATE "../common/" "${stb_SOURCE_DIR}")
 
-if(MSVC)
+if (MSVC)
   target_link_options(skylanders-portal-emulator PRIVATE "/ENTRY:mainCRTStartup")
-endif()
+endif ()
+
+# On macOS, include stdlib.h in SimpleBLE to fix missing declaration errors.
+if (APPLE)
+  target_compile_options(simpleble PRIVATE "-includestdlib.h")
+endif ()

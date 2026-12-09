@@ -22,6 +22,7 @@ module;
 #include <imgui_internal.h>
 #include <mutex>
 #include <SDL3/SDL.h>
+#include <optional>
 export module Figure;
 
 import Texture;
